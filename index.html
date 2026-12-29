@@ -358,7 +358,7 @@
       </div>
 
       <div class="status-main" id="statusMain">待機中（按上方按鈕開始持續收音）</div>
-      <div class="status-sub" id="statusSub">前面可先講其他句子，聽到關鍵字才自動關麥並送出</div>
+      <div class="status-sub" id="statusSub">梅花↔方塊、愛心↔黑桃，數字 -3（如方塊3→梅花K）</div>
 
       <div class="card-badge-row">
         <span class="pill" id="pillPending">暫存牌面：尚未偵測</span>
@@ -368,7 +368,16 @@
 
     <div class="panel">
       <div class="panel-title">
-        <span>⚙️ 語音與關鍵字設定</span>
+        <span>⚙️ 語音與轉換設定</span>
+      </div>
+
+      <div class="row">
+        <label>牌面轉換規則</label>
+        <select id="optTransformRule">
+          <option value="swap_minus3" selected>梅花↔方塊 / 愛心↔黑桃，數字 -3</option>
+          <option value="swap_plus3">梅花↔方塊 / 愛心↔黑桃，數字 +3</option>
+          <option value="none">不轉換（原樣送出）</option>
+        </select>
       </div>
 
       <div class="row">
@@ -457,7 +466,7 @@
       </div>
 
       <div class="manual-row">
-        <input type="text" id="manualCardInput" placeholder="手動輸入補送（例：紅心Q / qs）" />
+        <input type="text" id="manualCardInput" placeholder="手動輸入（會套用轉換規則，例：方塊3）" />
         <button class="btn-sm primary" id="btnManualSend" type="button">送出</button>
       </div>
     </div>
@@ -502,6 +511,23 @@
 
     const SUIT_MAP = { c: "clubs", s: "spades", h: "hearts", d: "diamonds" };
 
+    const RANK_NAME_TO_NUM = {
+      ace: 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7,
+      "8": 8, "9": 9, "10": 10, jack: 11, queen: 12, king: 13
+    };
+
+    const NUM_TO_RANK_NAME = {
+      1: "ace", 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7",
+      8: "8", 9: "9", 10: "10", 11: "jack", 12: "queen", 13: "king"
+    };
+
+    const SUIT_SWAP = {
+      clubs: "diamonds",
+      diamonds: "clubs",
+      hearts: "spades",
+      spades: "hearts"
+    };
+
     const btnMicToggle = document.getElementById("btnMicToggle");
     const micIcon = document.getElementById("micIcon");
     const micLabel = document.getElementById("micLabel");
@@ -511,6 +537,7 @@
     const pillPending = document.getElementById("pillPending");
     const pillSent = document.getElementById("pillSent");
 
+    const optTransformRule = document.getElementById("optTransformRule");
     const optProvider = document.getElementById("optProvider");
     const openaiGroup = document.getElementById("openaiGroup");
     const geminiGroup = document.getElementById("geminiGroup");
@@ -557,6 +584,7 @@
     let inFlightCount = 0;
     let lastBlackoutTap = 0;
 
+    if (localStorage.getItem("ms_transform_rule")) optTransformRule.value = localStorage.getItem("ms_transform_rule");
     if (localStorage.getItem("ms_provider")) optProvider.value = localStorage.getItem("ms_provider");
     if (localStorage.getItem("ms_openai_key")) optOpenaiKey.value = localStorage.getItem("ms_openai_key");
     if (localStorage.getItem("ms_openai_model")) optOpenaiModel.value = localStorage.getItem("ms_openai_model");
@@ -694,6 +722,37 @@
         }
       }
       return lastFound;
+    }
+
+    function transformCard(cardStr) {
+      if (!cardStr || cardStr === "joker") return cardStr;
+      const m = String(cardStr).match(/^([a-z0-9]+)\s+of\s+(clubs|diamonds|hearts|spades)$/i);
+      if (!m) return cardStr;
+
+      const rankNum = RANK_NAME_TO_NUM[m[1].toLowerCase()];
+      const origSuit = m[2].toLowerCase();
+      if (!rankNum || !origSuit) return cardStr;
+
+      const mode = optTransformRule.value;
+      if (mode === "none") return `${NUM_TO_RANK_NAME[rankNum]} of ${origSuit}`;
+
+      const newSuit = SUIT_SWAP[origSuit] || origSuit;
+      const offset = mode === "swap_plus3" ? 3 : -3;
+      const newNum = ((rankNum - 1 + offset + 13) % 13) + 1;
+      return `${NUM_TO_RANK_NAME[newNum]} of ${newSuit}`;
+    }
+
+    function updatePendingPillDisplay() {
+      if (!pendingCard) {
+        pillPending.textContent = "暫存牌面：尚未偵測";
+        pillPending.classList.remove("highlight");
+        return;
+      }
+      const transformed = transformCard(pendingCard);
+      pillPending.textContent = transformed !== pendingCard
+        ? `暫存：${pendingCard} → ${transformed}`
+        : `暫存：${pendingCard}`;
+      pillPending.classList.add("highlight");
     }
 
     function normalizeText(t) {
@@ -893,6 +952,7 @@
         voiceState = "idle";
         inFlightCount = 0;
         pendingCard = "";
+        updatePendingPillDisplay();
         if (activeFallbackRecorder && activeFallbackRecorder.state !== "inactive") {
           try { activeFallbackRecorder.stop(); } catch (_) {}
         }
@@ -1015,9 +1075,7 @@
       lastHeardText = "";
       inFlightCount = 0;
       voiceState = "listening";
-
-      pillPending.textContent = "暫存牌面：尚未偵測";
-      pillPending.classList.remove("highlight");
+      updatePendingPillDisplay();
 
       let ctx = null;
       if (AudioCtx) {
@@ -1038,7 +1096,7 @@
       setMicUiState(
         "listening",
         isKeywordBased ? "🎤 持續聆聽中...（聽到條件就關並送出）" : "🎤 收音中...",
-        "前面可先講其他句子，講完會自動保留最後一張牌"
+        "前面可先講其他句子，會依規則自動轉換並送出"
       );
 
       const finalizeAndSend = async (matchedKw = "") => {
@@ -1056,16 +1114,25 @@
           return;
         }
 
+        const finalCard = transformCard(pendingCard);
         voiceState = "sending";
-        setMicUiState("sending", `🚀 準備送出：${pendingCard}`, `觸發原因：${matchedKw ? `關鍵字「${matchedKw}」` : "偵測完成"}`);
+        setMicUiState(
+          "sending",
+          `🚀 送出：${finalCard}`,
+          finalCard !== pendingCard ? `原音：${pendingCard} → 轉換：${finalCard}` : `觸發：${matchedKw || "偵測完成"}`
+        );
 
         try {
-          const saved = await pushCardToApi(pendingCard);
+          const saved = await pushCardToApi(finalCard);
           if (session !== voiceSessionToken) return;
           voiceState = "done";
           pillSent.textContent = `API 已送出：${saved}`;
           pillSent.classList.add("highlight");
-          setMicUiState("done", `✅ 已送出：${saved}`, `最後辨識：「${lastHeardText}」`);
+          setMicUiState(
+            "done",
+            `✅ 已送出：${saved}`,
+            finalCard !== pendingCard ? `講出「${lastHeardText}」→ 轉換為 ${saved}` : `最後辨識：「${lastHeardText}」`
+          );
           if (navigator.vibrate) navigator.vibrate([40, 50, 90]);
         } catch (err) {
           if (session !== voiceSessionToken) return;
@@ -1090,8 +1157,7 @@
             const extracted = extractLastCard(rawText);
             if (extracted) {
               pendingCard = extracted;
-              pillPending.textContent = `暫存牌面：${pendingCard}`;
-              pillPending.classList.add("highlight");
+              updatePendingPillDisplay();
             }
 
             const matchedKw = findMatchedKeyword(rawText);
@@ -1106,7 +1172,8 @@
               cleanupAudioResources();
               setMicUiState("sending", "🤖 已觸發停止，處理送出中...", `聽到：「${rawText}」`);
             } else if (!sessionEnding) {
-              statusSub.textContent = `最後聽到：「${rawText}」${pendingCard ? ` → 暫存 [${pendingCard}]，等關鍵字...` : "（尚無牌名，繼續聽...）"}`;
+              const outPreview = pendingCard ? transformCard(pendingCard) : "";
+              statusSub.textContent = `最後聽到：「${rawText}」${outPreview ? ` → 將送 [${outPreview}]，等關鍵字...` : "（尚無牌名，繼續聽...）"}`;
             }
 
             inFlightCount--;
@@ -1355,11 +1422,16 @@
         if (inFlightCount > 0) {
           setMicUiState("sending", "⏳ 處理最後一段語音中...");
         } else if (pendingCard && !usingRecorderFallback) {
-          pushCardToApi(pendingCard).then((saved) => {
+          const finalCard = transformCard(pendingCard);
+          pushCardToApi(finalCard).then((saved) => {
             voiceState = "done";
             pillSent.textContent = `API 已送出：${saved}`;
             pillSent.classList.add("highlight");
-            setMicUiState("done", `✅ 已手動送出：${saved}`, `最後辨識：「${lastHeardText}」`);
+            setMicUiState(
+              "done",
+              `✅ 已手動送出：${saved}`,
+              finalCard !== pendingCard ? `原音：${pendingCard} → 轉換：${saved}` : `最後辨識：「${lastHeardText}」`
+            );
           }).catch((err) => {
             voiceState = "idle";
             setMicUiState("idle", "❌ 送出 API 失敗", err.message);
@@ -1401,6 +1473,10 @@
       btnMicToggle.click();
     });
 
+    optTransformRule.addEventListener("change", () => {
+      localStorage.setItem("ms_transform_rule", optTransformRule.value);
+      updatePendingPillDisplay();
+    });
     optProvider.addEventListener("change", () => {
       localStorage.setItem("ms_provider", optProvider.value);
       syncProviderUI();
@@ -1442,13 +1518,16 @@
     btnManualSend.addEventListener("click", async () => {
       const raw = (manualCardInput.value || "").trim();
       if (!raw) return;
-      const card = extractLastCard(raw) || raw;
+      const extracted = extractLastCard(raw);
+      const out = extracted ? transformCard(extracted) : raw;
       try {
-        const saved = await pushCardToApi(card);
+        const saved = await pushCardToApi(out);
         pillSent.textContent = `API 已送出：${saved}`;
         pillSent.classList.add("highlight");
         manualCardInput.value = "";
-        statusMain.textContent = `✅ 手動已送出：${saved}`;
+        statusMain.textContent = extracted && out !== extracted
+          ? `✅ 手動已送出：${saved}（原：${extracted}）`
+          : `✅ 手動已送出：${saved}`;
       } catch (err) {
         statusMain.textContent = `❌ 送出失敗：${err.message}`;
       }
