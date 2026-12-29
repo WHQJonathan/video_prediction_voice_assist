@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#000000" />
+  <title>Magic Voice Sender</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --card: #161618;
+      --border: #2c2c30;
+      --text: #f5f5f7;
+      --muted: #98989f;
+      --blue: #3ea6ff;
+      --red: #ff3b30;
+      --green: #34c759;
+      --amber: #ffcc00;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      min-height: 100%;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Roboto", "Noto Sans TC", sans-serif;
+    }
+
+    .app {
+      max-width: 460px;
+      margin: 0 auto;
+      padding: max(14px, env(safe-area-inset-top, 14px)) 16px max(24px, env(safe-area-inset-bottom, 24px));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-ghost {
+      background: #1f1f23;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 11px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .hero-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .mic-btn {
+      width: 126px;
+      height: 126px;
+      border-radius: 50%;
+      border: 3px solid #333;
+      background: #1f1f24;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .mic-btn:active {
+      transform: scale(0.96);
+    }
+
+    .mic-btn.listening {
+      border-color: var(--red);
+      background: rgba(255, 59, 48, 0.18);
+      box-shadow: 0 0 0 8px rgba(255, 59, 48, 0.12);
+    }
+
+    .mic-btn.sending {
+      border-color: var(--amber);
+      background: rgba(255, 204, 0, 0.15);
+    }
+
+    .mic-btn.done {
+      border-color: var(--green);
+      background: rgba(52, 199, 89, 0.16);
+    }
+
+    .meter-wrap {
+      width: 100%;
+      height: 8px;
+      border-radius: 99px;
+      background: #252529;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--green), var(--amber), var(--red));
+      transition: width 0.06s linear;
+    }
+
+    .status-main {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.4;
+      min-height: 22px;
+    }
+
+    .status-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.45;
+      word-break: break-word;
+      min-height: 18px;
+    }
+
+    .card-badge-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      padding: 5px 11px;
+      border-radius: 99px;
+      background: #242429;
+      border: 1px solid #34343b;
+      font-size: 12px;
+      color: #ddd;
+    }
+
+    .pill.highlight {
+      border-color: var(--green);
+      color: var(--green);
+      background: rgba(52, 199, 89, 0.12);
+      font-weight: 700;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ccc;
+      border-bottom: 1px solid #26262a;
+      padding-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13.5px;
+    }
+
+    .row label {
+      color: #dcdce0;
+      flex-shrink: 0;
+    }
+
+    .row select,
+    .row input[type="text"],
+    .row input[type="password"] {
+      width: 195px;
+      max-width: 60%;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: #25252a;
+      border: 1px solid #3b3b42;
+      color: #fff;
+      font-size: 13px;
+    }
+
+    .key-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 62%;
+    }
+
+    .key-wrap input {
+      width: 142px !important;
+      max-width: none !important;
+      flex: 1;
+    }
+
+    .manual-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .manual-row input {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #25252a;
+      border: 1px solid #3b3b42;
+      color: #fff;
+      font-size: 13.5px;
+    }
+
+    .btn-sm {
+      padding: 7px 11px;
+      border: none;
+      border-radius: 8px;
+      background: #33333a;
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .btn-sm.primary {
+      background: var(--blue);
+      color: #000;
+    }
+
+    .btn-sm.danger {
+      background: rgba(255, 59, 48, 0.2);
+      color: #ff6961;
+      border: 1px solid rgba(255, 59, 48, 0.4);
+    }
+
+    .api-live {
+      font-size: 12.5px;
+      color: var(--muted);
+      background: #101012;
+      border: 1px solid #26262a;
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      word-break: break-word;
+    }
+
+    .blackout-cover {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      z-index: 999;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #262626;
+      font-size: 13px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .blackout-cover.active {
+      display: flex;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="title">🎙️ 魔術語音送牌遙控器</div>
+      <div class="header-actions">
+        <button class="btn-ghost" id="btnAuthMic" type="button">授權麥克風</button>
+        <button class="btn-ghost" id="btnBlackout" type="button">黑屏遮罩</button>
+      </div>
+    </div>
+
+    <div class="hero-card">
+      <button class="mic-btn" id="btnMicToggle" type="button">
+        <span id="micIcon" style="font-size:32px;">🎙️</span>
+        <span id="micLabel">點此開始聽牌</span>
+      </button>
+
+      <div class="meter-wrap">
+        <div class="meter-fill" id="meterFill"></div>
+      </div>
+
+      <div class="status-main" id="statusMain">待機中（按上方按鈕開始持續收音）</div>
+      <div class="status-sub" id="statusSub">前面可先講其他句子，聽到關鍵字才自動關麥並送出</div>
+
+      <div class="card-badge-row">
+        <span class="pill" id="pillPending">暫存牌面：尚未偵測</span>
+        <span class="pill" id="pillSent">API 已送出：無</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">
+        <span>⚙️ 語音與關鍵字設定</span>
+      </div>
+
+      <div class="row">
+        <label>語音引擎</label>
+        <select id="optProvider">
+          <option value="openai" selected>OpenAI (高準確率・推薦)</option>
+          <option value="gemini">Gemini</option>
+        </select>
+      </div>
+
+      <div id="openaiGroup">
+        <div class="row" style="margin-bottom:10px;">
+          <label>OpenAI Key</label>
+          <div class="key-wrap">
+            <input type="password" id="optOpenaiKey" placeholder="sk-..." autocomplete="off" />
+            <button class="btn-sm" id="btnToggleOpenaiKey" type="button">顯示</button>
+          </div>
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <label>OpenAI 模型</label>
+          <select id="optOpenaiModel">
+            <option value="gpt-transcribe" selected>gpt-transcribe (最新推薦)</option>
+            <option value="gpt-4o-transcribe">gpt-4o-transcribe (高精度)</option>
+            <option value="gpt-4o-mini-transcribe">gpt-4o-mini-transcribe (極速)</option>
+            <option value="whisper-1">whisper-1 (經典)</option>
+          </select>
+        </div>
+        <div class="row">
+          <label>辨識語言</label>
+          <select id="optLang">
+            <option value="zh" selected>中文優先 (支援紅心Q/黑桃A)</option>
+            <option value="auto">中英自動偵測</option>
+            <option value="en">English (Queen of Hearts)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="geminiGroup" style="display:none;">
+        <div class="row" style="margin-bottom:10px;">
+          <label>Gemini Key</label>
+          <div class="key-wrap">
+            <input type="password" id="optGeminiKey" placeholder="AIza..." autocomplete="off" />
+            <button class="btn-sm" id="btnToggleGeminiKey" type="button">顯示</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>Gemini 模型</label>
+          <select id="optGeminiModel">
+            <option value="gemini-3.5-flash-lite" selected>3.5 Flash-Lite (極速/免費額度)</option>
+            <option value="gemini-3.8-flash">3.8 Flash (最新標準版)</option>
+            <option value="gemini-4-hydrogen">4 Hydrogen (旗艦版)</option>
+            <option value="gemini-2.5-flash-lite">2.5 Flash-Lite (舊版相容)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <label>自動停止條件</label>
+        <select id="optStopMode">
+          <option value="keyword" selected>聽到關鍵字才關麥並送出</option>
+          <option value="card_or_keyword">聽到牌名 或 關鍵字 就關麥送出</option>
+          <option value="vad">講完一句停頓 0.75 秒就送出</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label>結束關鍵字</label>
+        <input type="text" id="optKeywords" value="確定,確認,好了,就這張,鎖定,ok" />
+      </div>
+
+      <div class="row">
+        <label>送出目標 API</label>
+        <input type="text" id="optApiUrl" value="https://google-magic-topaz.vercel.app/api/magic" />
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">
+        <span>📡 API 狀態與手動救援</span>
+        <button class="btn-sm" id="btnCheckApi" type="button">讀取目前值</button>
+      </div>
+
+      <div class="api-live">
+        <span id="apiLiveText">尚未讀取</span>
+        <button class="btn-sm danger" id="btnClearApi" type="button">清空</button>
+      </div>
+
+      <div class="manual-row">
+        <input type="text" id="manualCardInput" placeholder="手動輸入補送（例：紅心Q / qs）" />
+        <button class="btn-sm primary" id="btnManualSend" type="button">送出</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="blackout-cover" id="blackoutCover">
+    <div id="blackoutStatus" style="margin-bottom:8px;">暗黑待機中</div>
+    <div>點兩下退出黑屏遮罩（或點一下控制收音）</div>
+  </div>
+
+  <script>
+    const DEFAULT_API_URL = "https://google-magic-topaz.vercel.app/api/magic";
+
+    const RANK_MAP = {
+      a: "ace", "1": "ace", ace: "ace", one: "ace", "一": "ace", "幺": "ace", "尖": "ace", "艾斯": "ace",
+      "2": "2", two: "2", "二": "2", "兩": "2", "两": "2",
+      "3": "3", three: "3", "三": "3",
+      "4": "4", four: "4", "四": "4",
+      "5": "5", five: "5", "五": "5",
+      "6": "6", six: "6", "六": "6",
+      "7": "7", seven: "7", "七": "7",
+      "8": "8", eight: "8", "八": "8",
+      "9": "9", nine: "9", "九": "9",
+      "0": "10", "10": "10", t: "10", ten: "10", "十": "10",
+      j: "jack", "11": "jack", jack: "jack", "傑克": "jack", "杰克": "jack", "勾": "jack", "鉤": "jack", "钩": "jack",
+      q: "queen", "12": "queen", queen: "queen", "皇后": "queen", "女皇": "queen", "圈": "queen", "皮蛋": "queen",
+      k: "king", "13": "king", king: "king", "老k": "king", "國王": "king", "国王": "king"
+    };
+
+    const SUIT_MAP = { c: "clubs", s: "spades", h: "hearts", d: "diamonds" };
+
+    const btnMicToggle = document.getElementById("btnMicToggle");
+    const micIcon = document.getElementById("micIcon");
+    const micLabel = document.getElementById("micLabel");
+    const meterFill = document.getElementById("meterFill");
+    const statusMain = document.getElementById("statusMain");
+    const statusSub = document.getElementById("statusSub");
+    const pillPending = document.getElementById("pillPending");
+    const pillSent = document.getElementById("pillSent");
+
+    const optProvider = document.getElementById("optProvider");
+    const openaiGroup = document.getElementById("openaiGroup");
+    const geminiGroup = document.getElementById("geminiGroup");
+    const optOpenaiKey = document.getElementById("optOpenaiKey");
+    const btnToggleOpenaiKey = document.getElementById("btnToggleOpenaiKey");
+    const optOpenaiModel = document.getElementById("optOpenaiModel");
+    const optLang = document.getElementById("optLang");
+    const optGeminiKey = document.getElementById("optGeminiKey");
+    const btnToggleGeminiKey = document.getElementById("btnToggleGeminiKey");
+    const optGeminiModel = document.getElementById("optGeminiModel");
+    const optStopMode = document.getElementById("optStopMode");
+    const optKeywords = document.getElementById("optKeywords");
+    const optApiUrl = document.getElementById("optApiUrl");
+
+    const btnAuthMic = document.getElementById("btnAuthMic");
+    const btnBlackout = document.getElementById("btnBlackout");
+    const blackoutCover = document.getElementById("blackoutCover");
+    const blackoutStatus = document.getElementById("blackoutStatus");
+    const btnCheckApi = document.getElementById("btnCheckApi");
+    const btnClearApi = document.getElementById("btnClearApi");
+    const apiLiveText = document.getElementById("apiLiveText");
+    const manualCardInput = document.getElementById("manualCardInput");
+    const btnManualSend = document.getElementById("btnManualSend");
+
+    let voiceState = "idle";
+    let voiceSessionToken = 0;
+    let activeMediaStream = null;
+    let activeAudioCtx = null;
+    let activeAudioSource = null;
+    let activeProcessorNode = null;
+    let activeSilentGain = null;
+    let activeFallbackRecorder = null;
+    let activeFlushHook = null;
+    let voiceMaxTimer = null;
+    let ctxWakeRetryTimer = null;
+    let zeroAudioCheckTimer = null;
+    let usingRecorderFallback = false;
+    let sessionEnding = false;
+    let pendingCard = "";
+    let lastHeardText = "";
+    let inFlightCount = 0;
+    let lastBlackoutTap = 0;
+
+    if (localStorage.getItem("ms_provider")) optProvider.value = localStorage.getItem("ms_provider");
+    if (localStorage.getItem("ms_openai_key")) optOpenaiKey.value = localStorage.getItem("ms_openai_key");
+    if (localStorage.getItem("ms_openai_model")) optOpenaiModel.value = localStorage.getItem("ms_openai_model");
+    if (localStorage.getItem("ms_lang")) optLang.value = localStorage.getItem("ms_lang");
+    if (localStorage.getItem("ms_gemini_key")) optGeminiKey.value = localStorage.getItem("ms_gemini_key");
+    if (localStorage.getItem("ms_gemini_model")) optGeminiModel.value = localStorage.getItem("ms_gemini_model");
+    if (localStorage.getItem("ms_stop_mode")) optStopMode.value = localStorage.getItem("ms_stop_mode");
+    if (localStorage.getItem("ms_keywords") !== null) optKeywords.value = localStorage.getItem("ms_keywords");
+    if (localStorage.getItem("ms_api_url")) optApiUrl.value = localStorage.getItem("ms_api_url");
+
+    syncProviderUI();
+    readApiStatus();
+
+    function syncProviderUI() {
+      const p = optProvider.value;
+      openaiGroup.style.display = p === "openai" ? "block" : "none";
+      geminiGroup.style.display = p === "gemini" ? "block" : "none";
+    }
+
+    function getActiveKey() {
+      return optProvider.value === "openai"
+        ? (optOpenaiKey.value || "").trim()
+        : (optGeminiKey.value || "").trim();
+    }
+
+    function resolveRank(token) {
+      const k = String(token || "").trim().toLowerCase().replace(/\s+/g, "");
+      return RANK_MAP[k] || "";
+    }
+
+    function resolveSuit(word) {
+      const w = String(word || "").trim().toLowerCase();
+      if (/^(hearts?|♥|紅心|红心|紅桃|红桃|愛心|爱心|桃心|h)$/i.test(w)) return "hearts";
+      if (/^(spades?|♠|黑桃|葵扇|黑心|s)$/i.test(w)) return "spades";
+      if (/^(clubs?|♣|梅花|草花|三葉草|三叶草|c)$/i.test(w)) return "clubs";
+      if (/^(diamonds?|♦|方塊|方块|方片|菱形|磚塊|砖块|階磚|阶砖|d)$/i.test(w)) return "diamonds";
+      return "";
+    }
+
+    function extractLastCard(raw) {
+      const text = String(raw || "").trim();
+      if (!text) return "";
+
+      const shortExact = text.match(/^\/?(10|[a0-9jqk])\s*([cshd])\/?$/i);
+      if (shortExact) {
+        const r = RANK_MAP[shortExact[1].toLowerCase()];
+        const s = SUIT_MAP[shortExact[2].toLowerCase()];
+        if (r && s) return `${r} of ${s}`;
+      }
+
+      const suitPat = "(?:hearts?|spades?|clubs?|diamonds?|♥|♠|♣|♦|紅心|红心|紅桃|红桃|愛心|爱心|桃心|黑桃|葵扇|黑心|梅花|草花|三葉草|三叶草|方塊|方块|方片|菱形|磚塊|砖块|階磚|阶砖)";
+      const rankEnPat = "\\b(?:10|11|12|13|ace|one|two|three|four|five|six|seven|eight|nine|ten|jack|queen|king|[1-9ajqkt])\\b";
+      const rankZhPat = "(?:老\\s*k\\b|十|一|幺|二|兩|两|三|四|五|六|七|八|九|傑克|杰克|勾|鉤|钩|皇后|女皇|圈|皮蛋|國王|国王|艾斯|尖)";
+      const rankPat = `(?:${rankEnPat}|${rankZhPat})`;
+      const fillerPat = "(?:\\s*(?:of|的|號|号|點|点|那張|那张|是)?\\s*)";
+
+      const comboRegex = new RegExp(
+        `(?:(\\bjoker\\b|鬼牌|小丑|大王|小王)|(${suitPat})${fillerPat}(${rankPat})|(${rankPat})${fillerPat}(${suitPat})|\\b(10|[a0-9jqk])([cshd])\\b)`,
+        "gi"
+      );
+
+      let lastFound = "";
+      let m;
+      while ((m = comboRegex.exec(text)) !== null) {
+        if (m[1]) {
+          lastFound = "joker";
+        } else if (m[2] && m[3]) {
+          const suit = resolveSuit(m[2]);
+          const rank = resolveRank(m[3]);
+          if (suit && rank) lastFound = `${rank} of ${suit}`;
+        } else if (m[4] && m[5]) {
+          const rank = resolveRank(m[4]);
+          const suit = resolveSuit(m[5]);
+          if (suit && rank) lastFound = `${rank} of ${suit}`;
+        } else if (m[6] && m[7]) {
+          const rank = RANK_MAP[m[6].toLowerCase()];
+          const suit = SUIT_MAP[m[7].toLowerCase()];
+          if (suit && rank) lastFound = `${rank} of ${suit}`;
+        }
+      }
+      return lastFound;
+    }
+
+    function normalizeText(t) {
+      return String(t || "").toLowerCase().replace(/[\s，。！？、,.!?~「」『』""''：:；;]+/g, "");
+    }
+
+    function findMatchedKeyword(text) {
+      const norm = normalizeText(text);
+      if (!norm) return "";
+      const list = (optKeywords.value || "").split(/[,，、\n]+/);
+      for (const kwRaw of list) {
+        const kw = normalizeText(kwRaw);
+        if (kw && norm.includes(kw)) return kwRaw.trim();
+      }
+      return "";
+    }
+
+    function setMicUiState(mode, mainText, subText) {
+      btnMicToggle.classList.remove("listening", "sending", "done");
+      if (mode === "listening") {
+        btnMicToggle.classList.add("listening");
+        micIcon.textContent = "⏹️";
+        micLabel.textContent = "停止並送出";
+      } else if (mode === "sending") {
+        btnMicToggle.classList.add("sending");
+        micIcon.textContent = "⏳";
+        micLabel.textContent = "送出中...";
+      } else if (mode === "done") {
+        btnMicToggle.classList.add("done");
+        micIcon.textContent = "✅";
+        micLabel.textContent = "再聽下一張";
+      } else {
+        micIcon.textContent = "🎙️";
+        micLabel.textContent = "點此開始聽牌";
+        meterFill.style.width = "0%";
+      }
+      if (mainText !== undefined) {
+        statusMain.textContent = mainText;
+        blackoutStatus.textContent = mainText;
+      }
+      if (subText !== undefined) {
+        statusSub.textContent = subText;
+      }
+    }
+
+    async function readApiStatus() {
+      const url = (optApiUrl.value || "").trim() || DEFAULT_API_URL;
+      try {
+        const res = await fetch(url, { method: "GET", cache: "no-store" });
+        const json = await res.json();
+        const val = json.value || json.prediction || "";
+        apiLiveText.textContent = val ? `目前 API 值：${val}` : "目前 API 值：(空)";
+      } catch (err) {
+        apiLiveText.textContent = `讀取失敗 (${err.message})`;
+      }
+    }
+
+    async function pushCardToApi(cardValue) {
+      const url = (optApiUrl.value || "").trim() || DEFAULT_API_URL;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value: cardValue, prediction: cardValue })
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json().catch(() => ({}));
+      const saved = data.value || data.prediction || cardValue;
+      apiLiveText.textContent = saved ? `目前 API 值：${saved}` : "目前 API 值：(空)";
+      return saved;
+    }
+
+    function pickSupportedAudioMimeType() {
+      if (typeof MediaRecorder === "undefined") return "";
+      const candidates = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
+      for (const t of candidates) {
+        if (typeof MediaRecorder.isTypeSupported === "function" && MediaRecorder.isTypeSupported(t)) return t;
+      }
+      return "";
+    }
+
+    function getAudioFileInfo(mimeType) {
+      const m = (mimeType || "audio/wav").split(";")[0].trim().toLowerCase();
+      if (m.includes("mp4") || m.includes("m4a")) return { cleanMime: "audio/mp4", ext: "mp4" };
+      if (m.includes("ogg")) return { cleanMime: "audio/ogg", ext: "ogg" };
+      if (m.includes("webm")) return { cleanMime: "audio/webm", ext: "webm" };
+      return { cleanMime: "audio/wav", ext: "wav" };
+    }
+
+    function downsampleTo16k(float32Samples, inputSampleRate) {
+      if (!inputSampleRate || inputSampleRate === 16000) return float32Samples;
+      const ratio = inputSampleRate / 16000;
+      const newLength = Math.max(1, Math.round(float32Samples.length / ratio));
+      const result = new Float32Array(newLength);
+      for (let i = 0; i < newLength; i++) {
+        const start = Math.floor(i * ratio);
+        const end = Math.min(float32Samples.length, Math.floor((i + 1) * ratio));
+        let sum = 0;
+        let count = 0;
+        for (let j = start; j < end; j++) {
+          sum += float32Samples[j];
+          count++;
+        }
+        result[i] = count > 0 ? sum / count : float32Samples[Math.min(start, float32Samples.length - 1)];
+      }
+      return result;
+    }
+
+    function encodeWavBlob(float32Samples, inputSampleRate) {
+      const samples = downsampleTo16k(float32Samples, inputSampleRate);
+      const sampleRate = 16000;
+      const buffer = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buffer);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, samples.length * 2, true);
+
+      let offset = 44;
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        offset += 2;
+      }
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    function concatFloat32Chunks(chunks) {
+      let total = 0;
+      for (let i = 0; i < chunks.length; i++) total += chunks[i].length;
+      const out = new Float32Array(total);
+      let pos = 0;
+      for (let i = 0; i < chunks.length; i++) {
+        out.set(chunks[i], pos);
+        pos += chunks[i].length;
+      }
+      return out;
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const res = String(reader.result || "");
+          const comma = res.indexOf(",");
+          resolve(comma >= 0 ? res.slice(comma + 1) : res);
+        };
+        reader.onerror = () => reject(new Error("讀取音訊失敗"));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function cleanupAudioResources() {
+      if (ctxWakeRetryTimer) { clearTimeout(ctxWakeRetryTimer); ctxWakeRetryTimer = null; }
+      if (voiceMaxTimer) { clearTimeout(voiceMaxTimer); voiceMaxTimer = null; }
+      if (zeroAudioCheckTimer) { clearTimeout(zeroAudioCheckTimer); zeroAudioCheckTimer = null; }
+      activeFlushHook = null;
+      if (activeProcessorNode) {
+        try { activeProcessorNode.onaudioprocess = null; activeProcessorNode.disconnect(); } catch (_) {}
+        activeProcessorNode = null;
+      }
+      if (activeAudioSource) {
+        try { activeAudioSource.disconnect(); } catch (_) {}
+        activeAudioSource = null;
+      }
+      if (activeSilentGain) {
+        try { activeSilentGain.disconnect(); } catch (_) {}
+        activeSilentGain = null;
+      }
+      if (activeAudioCtx) {
+        try { activeAudioCtx.onstatechange = null; activeAudioCtx.close(); } catch (_) {}
+        activeAudioCtx = null;
+      }
+      activeFallbackRecorder = null;
+      usingRecorderFallback = false;
+      meterFill.style.width = "0%";
+      if (activeMediaStream) {
+        try { activeMediaStream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
+        activeMediaStream = null;
+      }
+    }
+
+    function stopVoiceCapture(cancelOnly = false) {
+      sessionEnding = true;
+      if (cancelOnly) {
+        voiceSessionToken++;
+        voiceState = "idle";
+        inFlightCount = 0;
+        pendingCard = "";
+        if (activeFallbackRecorder && activeFallbackRecorder.state !== "inactive") {
+          try { activeFallbackRecorder.stop(); } catch (_) {}
+        }
+        cleanupAudioResources();
+        setMicUiState("idle", "已取消收音", "點按鈕可重新開始");
+        return;
+      }
+      if (usingRecorderFallback && activeFallbackRecorder && activeFallbackRecorder.state !== "inactive") {
+        try {
+          activeFallbackRecorder.stop();
+          return;
+        } catch (_) {}
+      }
+      if (activeFlushHook) {
+        try { activeFlushHook(); } catch (_) {}
+      }
+      cleanupAudioResources();
+    }
+
+    async function callOpenAiTranscribe(audioBlob, mimeType = "audio/wav") {
+      const apiKey = (optOpenaiKey.value || "").trim();
+      if (!apiKey) throw new Error("尚未輸入 OpenAI API Key");
+
+      const model = optOpenaiModel.value || "gpt-transcribe";
+      const { cleanMime, ext } = getAudioFileInfo(mimeType || audioBlob.type);
+      const fileBlob = new Blob([audioBlob], { type: cleanMime });
+
+      const form = new FormData();
+      form.append("file", fileBlob, `speech.${ext}`);
+      form.append("model", model);
+      form.append("response_format", "json");
+
+      const lang = optLang.value;
+      if (lang === "zh" || lang === "en") form.append("language", lang);
+      const kwHint = (optKeywords.value || "").trim();
+      form.append(
+        "prompt",
+        `繁體中文撲克牌與結束關鍵字辨識：紅心、紅桃、黑桃、梅花、方塊、方片、鬼牌、A、2、3、4、5、6、7、8、9、10、J、Q、K、Ace、Jack、Queen、King、Spades、Hearts、Clubs、Diamonds、Joker、${kwHint}。`
+      );
+
+      const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${apiKey}` },
+        body: form
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error((json && json.error && json.error.message) ? json.error.message : `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return String(json.text || "").trim();
+    }
+
+    async function callGeminiTranscribe(audioBlob, mimeType = "audio/wav") {
+      const apiKey = (optGeminiKey.value || "").trim();
+      if (!apiKey) throw new Error("尚未輸入 Gemini API Key");
+
+      const model = optGeminiModel.value || "gemini-3.5-flash-lite";
+      const { cleanMime } = getAudioFileInfo(mimeType || audioBlob.type);
+      const base64Audio = await blobToBase64(audioBlob);
+
+      const promptText =
+        "Transcribe this short audio clip verbatim in Traditional Chinese (or English if spoken in English). " +
+        "Keep exact playing card names (紅心Q, 黑桃A, 梅花10, 方塊7, 鬼牌, Queen of Hearts) and stop keywords (確定, 確認, 好了, 就這張, 鎖定, OK). " +
+        "Output ONLY the spoken transcript text.";
+
+      const payload = {
+        contents: [{
+          role: "user",
+          parts: [
+            { inline_data: { mime_type: cleanMime, data: base64Audio } },
+            { text: promptText }
+          ]
+        }]
+      };
+      if (model.startsWith("gemini-3") || model.startsWith("gemini-4")) {
+        payload.generationConfig = { thinkingConfig: { thinkingLevel: "MINIMAL" } };
+      }
+
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error((json && json.error && json.error.message) ? json.error.message : `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      const parts = json?.candidates?.[0]?.content?.parts || [];
+      return parts.map((p) => p.text || "").join(" ").trim();
+    }
+
+    async function startVoiceSession() {
+      const provider = optProvider.value;
+      const apiKey = getActiveKey();
+      const stopMode = optStopMode.value;
+      const isKeywordBased = stopMode === "keyword" || stopMode === "card_or_keyword";
+      const engineName = provider === "openai" ? "OpenAI" : "Gemini";
+
+      if (!apiKey) {
+        setMicUiState("idle", `請先填入 ${engineName} API Key`, "填完後直接點開始即可");
+        return;
+      }
+
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || (!AudioCtx && typeof MediaRecorder === "undefined")) {
+        setMicUiState("idle", "此瀏覽器不支援麥克風收音", "請改用 HTTPS Safari / Chrome");
+        return;
+      }
+
+      stopVoiceCapture(true);
+      const session = ++voiceSessionToken;
+      sessionEnding = false;
+      usingRecorderFallback = false;
+      pendingCard = "";
+      lastHeardText = "";
+      inFlightCount = 0;
+      voiceState = "listening";
+
+      pillPending.textContent = "暫存牌面：尚未偵測";
+      pillPending.classList.remove("highlight");
+
+      let ctx = null;
+      if (AudioCtx) {
+        try {
+          ctx = new AudioCtx();
+          activeAudioCtx = ctx;
+          ctx.onstatechange = () => {
+            if (session === voiceSessionToken && !sessionEnding && ctx && ctx.state !== "running") {
+              ctx.resume().catch(() => {});
+            }
+          };
+          if (ctx.state !== "running") ctx.resume().catch(() => {});
+        } catch (_) {
+          ctx = null;
+        }
+      }
+
+      setMicUiState(
+        "listening",
+        isKeywordBased ? "🎤 持續聆聽中...（聽到關鍵字才關）" : "🎤 收音中...",
+        "前面可先講其他句子，講完會自動保留最後一張牌"
+      );
+
+      const finalizeAndSend = async (matchedKw = "") => {
+        if (session !== voiceSessionToken) return;
+        if (inFlightCount > 0) return;
+
+        cleanupAudioResources();
+
+        if (!pendingCard) {
+          voiceState = "idle";
+          const reason = matchedKw
+            ? `聽到「${matchedKw}」但前面沒偵測到撲克牌`
+            : (lastHeardText ? `聽到「${lastHeardText}」但未成牌` : "未聽清楚撲克牌");
+          setMicUiState("idle", "未偵測到撲克牌", reason);
+          return;
+        }
+
+        voiceState = "sending";
+        setMicUiState("sending", `🚀 準備送出：${pendingCard}`, `觸發原因：${matchedKw ? `關鍵字「${matchedKw}」` : "收音完成"}`);
+
+        try {
+          const saved = await pushCardToApi(pendingCard);
+          if (session !== voiceSessionToken) return;
+          voiceState = "done";
+          pillSent.textContent = `API 已送出：${saved}`;
+          pillSent.classList.add("highlight");
+          setMicUiState("done", `✅ 已送出：${saved}`, `最後辨識：「${lastHeardText}」`);
+          if (navigator.vibrate) navigator.vibrate([40, 50, 90]);
+        } catch (err) {
+          if (session !== voiceSessionToken) return;
+          voiceState = "idle";
+          setMicUiState("idle", `❌ 送出 API 失敗`, err.message);
+        }
+      };
+
+      const processAudioClip = async (blob, mimeType = "audio/wav", forceEndAfter = false) => {
+        if (session !== voiceSessionToken) return;
+        inFlightCount++;
+
+        try {
+          const rawText = optProvider.value === "openai"
+            ? await callOpenAiTranscribe(blob, mimeType)
+            : await callGeminiTranscribe(blob, mimeType);
+
+          if (session !== voiceSessionToken) return;
+
+          if (rawText) {
+            lastHeardText = rawText;
+            const extracted = extractLastCard(rawText);
+            if (extracted) {
+              pendingCard = extracted;
+              pillPending.textContent = `暫存牌面：${pendingCard}`;
+              pillPending.classList.add("highlight");
+            }
+
+            const matchedKw = findMatchedKeyword(rawText);
+            const shouldStop =
+              forceEndAfter ||
+              (stopMode === "keyword" && Boolean(matchedKw)) ||
+              (stopMode === "card_or_keyword" && (Boolean(matchedKw) || Boolean(extracted))) ||
+              (stopMode === "vad");
+
+            if (shouldStop && !sessionEnding) {
+              sessionEnding = true;
+              cleanupAudioResources();
+              setMicUiState("sending", "🤖 已觸發停止，處理送出中...", `聽到：「${rawText}」`);
+            } else if (!sessionEnding) {
+              statusSub.textContent = `最後聽到：「${rawText}」${pendingCard ? ` → 暫存 [${pendingCard}]，等關鍵字...` : "（尚無牌名，繼續聽...）"}`;
+            }
+
+            inFlightCount--;
+            if (sessionEnding && inFlightCount === 0) {
+              finalizeAndSend(matchedKw);
+            }
+            return;
+          }
+
+          inFlightCount--;
+          if (sessionEnding && inFlightCount === 0) {
+            finalizeAndSend("");
+          }
+        } catch (err) {
+          inFlightCount--;
+          if (session !== voiceSessionToken) return;
+          const isAuthErr = err.status === 401 || err.status === 403 || /API Key/i.test(err.message);
+          if (isAuthErr || !isKeywordBased || forceEndAfter) {
+            sessionEnding = true;
+            voiceState = "idle";
+            cleanupAudioResources();
+            setMicUiState("idle", `❌ 辨識失敗：${err.message}`, "請檢查 API Key 或網路");
+          } else if (!sessionEnding) {
+            statusSub.textContent = `繼續聆聽中... (小片段略過：${err.message})`;
+          }
+        }
+      };
+
+      const switchToMediaRecorderFallback = (stream) => {
+        if (session !== voiceSessionToken || sessionEnding || typeof MediaRecorder === "undefined") return;
+        usingRecorderFallback = true;
+        if (activeProcessorNode) {
+          try { activeProcessorNode.onaudioprocess = null; activeProcessorNode.disconnect(); } catch (_) {}
+          activeProcessorNode = null;
+        }
+        if (activeAudioSource) {
+          try { activeAudioSource.disconnect(); } catch (_) {}
+          activeAudioSource = null;
+        }
+        if (activeSilentGain) {
+          try { activeSilentGain.disconnect(); } catch (_) {}
+          activeSilentGain = null;
+        }
+        if (activeAudioCtx) {
+          try { activeAudioCtx.onstatechange = null; activeAudioCtx.close(); } catch (_) {}
+          activeAudioCtx = null;
+        }
+        activeFlushHook = null;
+
+        const mime = pickSupportedAudioMimeType();
+        const chunks = [];
+        try {
+          const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+          activeFallbackRecorder = rec;
+          rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+          rec.onstop = () => {
+            const actualMime = rec.mimeType || mime || "audio/mp4";
+            if (session !== voiceSessionToken) {
+              cleanupAudioResources();
+              return;
+            }
+            cleanupAudioResources();
+            if (chunks.length > 0) {
+              processAudioClip(new Blob(chunks, { type: actualMime }), actualMime, true);
+            } else {
+              finalizeAndSend("");
+            }
+          };
+          rec.start();
+          setMicUiState("listening", "🎤 相容錄音模式進行中", "此瀏覽器不支援即時音量偵測，講完請點按鈕停止並送出");
+        } catch (_) {
+          voiceState = "idle";
+          cleanupAudioResources();
+          setMicUiState("idle", "麥克風受限", "請改用 Safari 或 Chrome 開啟");
+        }
+      };
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+
+        if (session !== voiceSessionToken || sessionEnding) {
+          stream.getTracks().forEach((tr) => tr.stop());
+          cleanupAudioResources();
+          return;
+        }
+
+        activeMediaStream = stream;
+
+        if (!ctx) {
+          switchToMediaRecorderFallback(stream);
+          return;
+        }
+
+        if (ctx.state !== "running") {
+          await ctx.resume().catch(() => {});
+        }
+
+        const sampleRate = ctx.sampleRate || 48000;
+        const srcNode = ctx.createMediaStreamSource(stream);
+        const procNode = ctx.createScriptProcessor(4096, 1, 1);
+        const silentGain = ctx.createGain();
+        silentGain.gain.value = 0;
+
+        activeAudioSource = srcNode;
+        activeProcessorNode = procNode;
+        activeSilentGain = silentGain;
+
+        const preRollMax = 4;
+        let preRoll = [];
+        let utterance = [];
+        let inUtterance = false;
+        let utteranceMs = 0;
+        let silenceMs = 0;
+        let consecutiveSpeech = 0;
+        let noiseSum = 0;
+        let noiseCount = 0;
+        let noiseFloor = 0.006;
+        let maxRms = 0;
+        let calls = 0;
+        const startTs = Date.now();
+        const pauseFlushMs = isKeywordBased ? 600 : 750;
+
+        const flushUtterance = () => {
+          if (!inUtterance && utterance.length === 0) return;
+          const chunksToSend = utterance.slice();
+          const durMs = utteranceMs;
+          utterance = [];
+          inUtterance = false;
+          utteranceMs = 0;
+          silenceMs = 0;
+          consecutiveSpeech = 0;
+
+          if (durMs >= 450 && chunksToSend.length > 0) {
+            const wav = encodeWavBlob(concatFloat32Chunks(chunksToSend), sampleRate);
+            if (!isKeywordBased) {
+              sessionEnding = true;
+              cleanupAudioResources();
+            }
+            processAudioClip(wav, "audio/wav", !isKeywordBased);
+          }
+        };
+
+        activeFlushHook = flushUtterance;
+
+        procNode.onaudioprocess = (ev) => {
+          if (session !== voiceSessionToken || sessionEnding || usingRecorderFallback) return;
+          const input = ev.inputBuffer.getChannelData(0);
+          if (!input || !input.length) return;
+
+          calls++;
+          const copy = new Float32Array(input);
+          const chunkMs = (copy.length / sampleRate) * 1000;
+
+          let sum = 0;
+          for (let i = 0; i < copy.length; i++) sum += copy[i] * copy[i];
+          const rms = Math.sqrt(sum / copy.length);
+          if (rms > maxRms) maxRms = rms;
+
+          const meterPct = Math.min(100, Math.round((rms / 0.08) * 100));
+          meterFill.style.width = meterPct + "%";
+
+          const elapsed = Date.now() - startTs;
+          if (elapsed < 450) {
+            if (elapsed >= 180) {
+              noiseSum += rms;
+              noiseCount++;
+              noiseFloor = Math.max(0.003, Math.min(0.012, noiseSum / noiseCount));
+            }
+            preRoll.push(copy);
+            if (preRoll.length > preRollMax) preRoll.shift();
+            return;
+          }
+
+          const speechThreshold = Math.min(0.022, Math.max(0.008, noiseFloor * 1.8));
+          const silenceThreshold = Math.max(0.005, speechThreshold * 0.65);
+
+          if (!inUtterance) {
+            preRoll.push(copy);
+            if (preRoll.length > preRollMax) preRoll.shift();
+            if (rms >= speechThreshold) {
+              consecutiveSpeech++;
+              if (consecutiveSpeech >= 2) {
+                inUtterance = true;
+                utterance = preRoll.slice();
+                preRoll = [];
+                utteranceMs = utterance.length * chunkMs;
+                silenceMs = 0;
+              }
+            } else {
+              consecutiveSpeech = 0;
+            }
+          } else {
+            utterance.push(copy);
+            utteranceMs += chunkMs;
+            if (rms < silenceThreshold) silenceMs += chunkMs;
+            else silenceMs = 0;
+
+            if ((silenceMs >= pauseFlushMs && utteranceMs >= 450) || utteranceMs >= 8000) {
+              flushUtterance();
+            }
+          }
+        };
+
+        srcNode.connect(procNode);
+        procNode.connect(silentGain);
+        silentGain.connect(ctx.destination);
+
+        ctxWakeRetryTimer = setTimeout(() => {
+          if (session === voiceSessionToken && !sessionEnding && ctx && ctx.state !== "running") {
+            ctx.resume().catch(() => {});
+          }
+        }, 650);
+
+        zeroAudioCheckTimer = setTimeout(() => {
+          if (session !== voiceSessionToken || sessionEnding || usingRecorderFallback) return;
+          if (calls === 0 || maxRms < 0.0001) {
+            switchToMediaRecorderFallback(stream);
+          }
+        }, 1600);
+
+        const maxTotalMs = isKeywordBased ? 60000 : 12000;
+        voiceMaxTimer = setTimeout(() => {
+          if (session !== voiceSessionToken || sessionEnding) return;
+          sessionEnding = true;
+          if (usingRecorderFallback && activeFallbackRecorder && activeFallbackRecorder.state !== "inactive") {
+            try { activeFallbackRecorder.stop(); } catch (_) {}
+            return;
+          }
+          flushUtterance();
+          cleanupAudioResources();
+          if (inFlightCount === 0) finalizeAndSend("");
+        }, maxTotalMs);
+      } catch (err) {
+        cleanupAudioResources();
+        if (session !== voiceSessionToken) return;
+        voiceState = "idle";
+        setMicUiState("idle", "麥克風開啟失敗", err.message);
+      }
+    }
+
+    btnMicToggle.addEventListener("click", () => {
+      if (voiceState === "listening") {
+        stopVoiceCapture(false);
+        if (inFlightCount > 0) {
+          setMicUiState("sending", "⏳ 處理最後一段語音中...");
+        } else if (!usingRecorderFallback) {
+          setMicUiState("idle", "已手動停止", pendingCard ? `暫存：${pendingCard}` : "未偵測到撲克牌");
+        }
+      } else if (voiceState !== "sending") {
+        startVoiceSession();
+      }
+    });
+
+    btnAuthMic.addEventListener("click", async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusMain.textContent = "此瀏覽器不支援麥克風";
+        return;
+      }
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+        s.getTracks().forEach((tr) => tr.stop());
+        statusMain.textContent = "✅ 麥克風已授權（已關閉待機）";
+      } catch (err) {
+        statusMain.textContent = `授權失敗：${err.message}`;
+      }
+    });
+
+    btnBlackout.addEventListener("click", () => {
+      blackoutCover.classList.add("active");
+    });
+
+    blackoutCover.addEventListener("click", () => {
+      const now = Date.now();
+      if (now - lastBlackoutTap < 320) {
+        blackoutCover.classList.remove("active");
+        lastBlackoutTap = 0;
+        return;
+      }
+      lastBlackoutTap = now;
+      btnMicToggle.click();
+    });
+
+    optProvider.addEventListener("change", () => {
+      localStorage.setItem("ms_provider", optProvider.value);
+      syncProviderUI();
+    });
+    btnToggleOpenaiKey.addEventListener("click", () => {
+      const show = optOpenaiKey.type === "password";
+      optOpenaiKey.type = show ? "text" : "password";
+      btnToggleOpenaiKey.textContent = show ? "隱藏" : "顯示";
+    });
+    optOpenaiKey.addEventListener("input", () => localStorage.setItem("ms_openai_key", optOpenaiKey.value.trim()));
+    optOpenaiModel.addEventListener("change", () => localStorage.setItem("ms_openai_model", optOpenaiModel.value));
+    optLang.addEventListener("change", () => localStorage.setItem("ms_lang", optLang.value));
+
+    btnToggleGeminiKey.addEventListener("click", () => {
+      const show = optGeminiKey.type === "password";
+      optGeminiKey.type = show ? "text" : "password";
+      btnToggleGeminiKey.textContent = show ? "隱藏" : "顯示";
+    });
+    optGeminiKey.addEventListener("input", () => localStorage.setItem("ms_gemini_key", optGeminiKey.value.trim()));
+    optGeminiModel.addEventListener("change", () => localStorage.setItem("ms_gemini_model", optGeminiModel.value));
+
+    optStopMode.addEventListener("change", () => localStorage.setItem("ms_stop_mode", optStopMode.value));
+    optKeywords.addEventListener("input", () => localStorage.setItem("ms_keywords", optKeywords.value));
+    optApiUrl.addEventListener("input", () => localStorage.setItem("ms_api_url", optApiUrl.value.trim()));
+
+    btnCheckApi.addEventListener("click", readApiStatus);
+
+    btnClearApi.addEventListener("click", async () => {
+      try {
+        await pushCardToApi("");
+        pillSent.textContent = "API 已送出：無";
+        pillSent.classList.remove("highlight");
+        statusMain.textContent = "已清空 API 內容";
+      } catch (err) {
+        apiLiveText.textContent = `清空失敗 (${err.message})`;
+      }
+    });
+
+    btnManualSend.addEventListener("click", async () => {
+      const raw = (manualCardInput.value || "").trim();
+      if (!raw) return;
+      const card = extractLastCard(raw) || raw;
+      try {
+        const saved = await pushCardToApi(card);
+        pillSent.textContent = `API 已送出：${saved}`;
+        pillSent.classList.add("highlight");
+        manualCardInput.value = "";
+        statusMain.textContent = `✅ 手動已送出：${saved}`;
+      } catch (err) {
+        statusMain.textContent = `❌ 送出失敗：${err.message}`;
+      }
+    });
+  </script>
+</body>
+</html>
