@@ -504,9 +504,9 @@
       "8": "8", eight: "8", "八": "8",
       "9": "9", nine: "9", "九": "9",
       "0": "10", "10": "10", t: "10", ten: "10", "十": "10",
-      j: "jack", "11": "jack", jack: "jack", "傑克": "jack", "杰克": "jack", "勾": "jack", "鉤": "jack", "钩": "jack",
-      q: "queen", "12": "queen", queen: "queen", "皇后": "queen", "女皇": "queen", "圈": "queen", "皮蛋": "queen",
-      k: "king", "13": "king", king: "king", "老k": "king", "國王": "king", "国王": "king"
+      j: "jack", "11": "jack", "十一": "jack", jack: "jack", "傑克": "jack", "杰克": "jack", "勾": "jack", "鉤": "jack", "钩": "jack",
+      q: "queen", "12": "queen", "十二": "queen", queen: "queen", "皇后": "queen", "女皇": "queen", "圈": "queen", "皮蛋": "queen",
+      k: "king", "13": "king", "十三": "king", king: "king", "老k": "king", "國王": "king", "国王": "king"
     };
 
     const SUIT_MAP = { c: "clubs", s: "spades", h: "hearts", d: "diamonds" };
@@ -693,7 +693,7 @@
 
       const suitPat = "(?:hearts?|spades?|clubs?|diamonds?|♥|♠|♣|♦|紅心|红心|紅桃|红桃|愛心|爱心|桃心|黑桃|葵扇|黑心|梅花|草花|三葉草|三叶草|方塊|方块|方片|菱形|磚塊|砖块|階磚|阶砖)";
       const rankEnPat = "\\b(?:10|11|12|13|ace|one|two|three|four|five|six|seven|eight|nine|ten|jack|queen|king|[1-9ajqkt])\\b";
-      const rankZhPat = "(?:老\\s*k\\b|十|一|幺|二|兩|两|三|四|五|六|七|八|九|傑克|杰克|勾|鉤|钩|皇后|女皇|圈|皮蛋|國王|国王|艾斯|尖)";
+      const rankZhPat = "(?:老\\s*k\\b|十三|十二|十一|十|一|幺|二|兩|两|三|四|五|六|七|八|九|傑克|杰克|勾|鉤|钩|皇后|女皇|圈|皮蛋|國王|国王|艾斯|尖)";
       const rankPat = `(?:${rankEnPat}|${rankZhPat})`;
       const fillerPat = "(?:\\s*(?:of|的|號|号|點|点|那張|那张|是)?\\s*)";
 
@@ -990,7 +990,7 @@
       const kwHint = (optKeywords.value || "").trim();
       form.append(
         "prompt",
-        `繁體中文撲克牌與結束關鍵字辨識：紅心、紅桃、黑桃、梅花、方塊、方片、鬼牌、A、2、3、4、5、6、7、8、9、10、J、Q、K、Ace、Jack、Queen、King、Spades、Hearts、Clubs、Diamonds、Joker、${kwHint}。`
+        `繁體中文撲克牌與結束關鍵字辨識：紅心、紅桃、黑桃、梅花、方塊、方片、鬼牌、A、1、2、3、4、5、6、7、8、9、10、11、12、13、J、Q、K、十一、十二、十三、Ace、Jack、Queen、King、Spades、Hearts、Clubs、Diamonds、Joker、${kwHint}。`
       );
 
       const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
@@ -1017,7 +1017,7 @@
 
       const promptText =
         "Transcribe this short audio clip verbatim in Traditional Chinese (or English if spoken in English). " +
-        "Keep exact playing card names (紅心Q, 黑桃A, 梅花10, 方塊7, 鬼牌, Queen of Hearts) and stop keywords (確定, 確認, 好了, 就這張, 鎖定, OK). " +
+        "Keep exact playing card names (紅心Q, 黑桃十三, 黑桃13, 黑桃A, 梅花10, 方塊7, 鬼牌, Queen of Hearts) and stop keywords (確定, 確認, 好了, 就這張, 鎖定, OK). " +
         "Output ONLY the spoken transcript text.";
 
       const payload = {
@@ -1047,6 +1047,41 @@
       }
       const parts = json?.candidates?.[0]?.content?.parts || [];
       return parts.map((p) => p.text || "").join(" ").trim();
+    }
+
+    async function sendPendingCardNow(matchedKw = "") {
+      if (!pendingCard) {
+        voiceState = "idle";
+        const reason = matchedKw
+          ? `聽到「${matchedKw}」但前面沒偵測到撲克牌`
+          : (lastHeardText ? `聽到「${lastHeardText}」但未成牌` : "未聽清楚撲克牌");
+        setMicUiState("idle", "未偵測到撲克牌", reason);
+        return;
+      }
+
+      const finalCard = transformCard(pendingCard);
+      voiceState = "sending";
+      setMicUiState(
+        "sending",
+        `🚀 送出：${finalCard}`,
+        finalCard !== pendingCard ? `原音：${pendingCard} → 轉換：${finalCard}` : `觸發：${matchedKw || "偵測完成"}`
+      );
+
+      try {
+        const saved = await pushCardToApi(finalCard);
+        voiceState = "done";
+        pillSent.textContent = `API 已送出：${saved}`;
+        pillSent.classList.add("highlight");
+        setMicUiState(
+          "done",
+          `✅ 已送出：${saved}`,
+          finalCard !== pendingCard ? `講出「${lastHeardText}」→ 轉換為 ${saved}` : `最後辨識：「${lastHeardText}」`
+        );
+        if (navigator.vibrate) navigator.vibrate([40, 50, 90]);
+      } catch (err) {
+        voiceState = "idle";
+        setMicUiState("idle", `❌ 送出 API 失敗`, err.message);
+      }
     }
 
     async function startVoiceSession() {
@@ -1102,43 +1137,8 @@
       const finalizeAndSend = async (matchedKw = "") => {
         if (session !== voiceSessionToken) return;
         if (inFlightCount > 0) return;
-
         cleanupAudioResources();
-
-        if (!pendingCard) {
-          voiceState = "idle";
-          const reason = matchedKw
-            ? `聽到「${matchedKw}」但前面沒偵測到撲克牌`
-            : (lastHeardText ? `聽到「${lastHeardText}」但未成牌` : "未聽清楚撲克牌");
-          setMicUiState("idle", "未偵測到撲克牌", reason);
-          return;
-        }
-
-        const finalCard = transformCard(pendingCard);
-        voiceState = "sending";
-        setMicUiState(
-          "sending",
-          `🚀 送出：${finalCard}`,
-          finalCard !== pendingCard ? `原音：${pendingCard} → 轉換：${finalCard}` : `觸發：${matchedKw || "偵測完成"}`
-        );
-
-        try {
-          const saved = await pushCardToApi(finalCard);
-          if (session !== voiceSessionToken) return;
-          voiceState = "done";
-          pillSent.textContent = `API 已送出：${saved}`;
-          pillSent.classList.add("highlight");
-          setMicUiState(
-            "done",
-            `✅ 已送出：${saved}`,
-            finalCard !== pendingCard ? `講出「${lastHeardText}」→ 轉換為 ${saved}` : `最後辨識：「${lastHeardText}」`
-          );
-          if (navigator.vibrate) navigator.vibrate([40, 50, 90]);
-        } catch (err) {
-          if (session !== voiceSessionToken) return;
-          voiceState = "idle";
-          setMicUiState("idle", `❌ 送出 API 失敗`, err.message);
-        }
+        await sendPendingCardNow(matchedKw);
       };
 
       const processAudioClip = async (blob, mimeType = "audio/wav", forceEndAfter = false) => {
@@ -1196,7 +1196,9 @@
             voiceState = "idle";
             cleanupAudioResources();
             setMicUiState("idle", `❌ 辨識失敗：${err.message}`, "請檢查 API Key 或網路");
-          } else if (!sessionEnding) {
+          } else if (sessionEnding) {
+            if (inFlightCount === 0) finalizeAndSend("");
+          } else {
             statusSub.textContent = `繼續聆聽中... (小片段略過：${err.message})`;
           }
         }
@@ -1418,26 +1420,16 @@
 
     btnMicToggle.addEventListener("click", () => {
       if (voiceState === "listening") {
+        const wasFallback = usingRecorderFallback;
         stopVoiceCapture(false);
-        if (inFlightCount > 0) {
+        if (wasFallback || inFlightCount > 0) {
+          voiceState = "sending";
           setMicUiState("sending", "⏳ 處理最後一段語音中...");
-        } else if (pendingCard && !usingRecorderFallback) {
-          const finalCard = transformCard(pendingCard);
-          pushCardToApi(finalCard).then((saved) => {
-            voiceState = "done";
-            pillSent.textContent = `API 已送出：${saved}`;
-            pillSent.classList.add("highlight");
-            setMicUiState(
-              "done",
-              `✅ 已手動送出：${saved}`,
-              finalCard !== pendingCard ? `原音：${pendingCard} → 轉換：${saved}` : `最後辨識：「${lastHeardText}」`
-            );
-          }).catch((err) => {
-            voiceState = "idle";
-            setMicUiState("idle", "❌ 送出 API 失敗", err.message);
-          });
-        } else if (!usingRecorderFallback) {
-          setMicUiState("idle", "已手動停止", "未偵測到撲克牌");
+        } else if (pendingCard) {
+          sendPendingCardNow("手動停止");
+        } else {
+          voiceState = "idle";
+          setMicUiState("idle", "已手動停止", "未偵測到撲克牌，點按鈕可重新開始");
         }
       } else if (voiceState !== "sending") {
         startVoiceSession();
