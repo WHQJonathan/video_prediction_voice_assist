@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Voice Memo" />
   <meta name="theme-color" content="#000000" />
-  <title>Magic Voice Sender</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="voice-icon.png" />
+  <link rel="icon" type="image/png" href="voice-icon.png" id="faviconLink" />
+  <title>Voice Memo</title>
   <style>
     :root {
       --bg: #000000;
@@ -48,6 +51,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
 
     .title {
@@ -58,16 +62,18 @@
 
     .header-actions {
       display: flex;
-      gap: 8px;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
 
     .btn-ghost {
       background: #1f1f23;
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 7px 11px;
+      padding: 7px 10px;
       border-radius: 10px;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
     }
@@ -288,6 +294,29 @@
       word-break: break-word;
     }
 
+    .icon-preview-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .icon-preview-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-preview-img {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid #333;
+      flex-shrink: 0;
+    }
+
     .blackout-cover {
       position: fixed;
       inset: 0;
@@ -432,6 +461,19 @@
         <button class="btn-sm primary" id="btnManualSend" type="button">送出</button>
       </div>
     </div>
+
+    <div class="panel">
+      <div class="panel-title">
+        <span>🖼️ iPhone 主畫面 App 圖示</span>
+      </div>
+      <div class="icon-preview-row">
+        <div class="icon-preview-left">
+          <img class="icon-preview-img" id="iconPreviewImg" alt="App Icon" />
+          <span>存成 <b>voice-icon.png</b> 放同資料夾即可顯示</span>
+        </div>
+        <button class="btn-sm" id="btnDownloadIcon" type="button">下載 Icon</button>
+      </div>
+    </div>
   </div>
 
   <div class="blackout-cover" id="blackoutCover">
@@ -492,6 +534,9 @@
     const apiLiveText = document.getElementById("apiLiveText");
     const manualCardInput = document.getElementById("manualCardInput");
     const btnManualSend = document.getElementById("btnManualSend");
+    const iconPreviewImg = document.getElementById("iconPreviewImg");
+    const btnDownloadIcon = document.getElementById("btnDownloadIcon");
+    const faviconLink = document.getElementById("faviconLink");
 
     let voiceState = "idle";
     let voiceSessionToken = 0;
@@ -521,6 +566,62 @@
     if (localStorage.getItem("ms_stop_mode")) optStopMode.value = localStorage.getItem("ms_stop_mode");
     if (localStorage.getItem("ms_keywords") !== null) optKeywords.value = localStorage.getItem("ms_keywords");
     if (localStorage.getItem("ms_api_url")) optApiUrl.value = localStorage.getItem("ms_api_url");
+
+    function fillRoundBar(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function buildGeneratedIconDataUrl() {
+      const c = document.createElement("canvas");
+      c.width = 180;
+      c.height = 180;
+      const ctx = c.getContext("2d");
+      const grad = ctx.createLinearGradient(0, 0, 180, 180);
+      grad.addColorStop(0, "#1c1c20");
+      grad.addColorStop(1, "#09090b");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 180, 180);
+
+      ctx.fillStyle = "#ff3b30";
+      const bars = [
+        { x: 34, h: 36 },
+        { x: 56, h: 72 },
+        { x: 78, h: 108 },
+        { x: 100, h: 64 },
+        { x: 122, h: 92 },
+        { x: 144, h: 42 }
+      ];
+      bars.forEach((b) => {
+        const w = 10;
+        const y = (180 - b.h) / 2;
+        fillRoundBar(ctx, b.x - w / 2, y, w, b.h, 5);
+      });
+      return c.toDataURL("image/png");
+    }
+
+    const generatedIconUrl = buildGeneratedIconDataUrl();
+    iconPreviewImg.src = generatedIconUrl;
+    if (faviconLink) faviconLink.href = generatedIconUrl;
+
+    btnDownloadIcon.addEventListener("click", () => {
+      const a = document.createElement("a");
+      a.href = generatedIconUrl;
+      a.download = "voice-icon.png";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    });
 
     syncProviderUI();
     readApiStatus();
@@ -936,7 +1037,7 @@
 
       setMicUiState(
         "listening",
-        isKeywordBased ? "🎤 持續聆聽中...（聽到關鍵字才關）" : "🎤 收音中...",
+        isKeywordBased ? "🎤 持續聆聽中...（聽到條件就關並送出）" : "🎤 收音中...",
         "前面可先講其他句子，講完會自動保留最後一張牌"
       );
 
@@ -956,7 +1057,7 @@
         }
 
         voiceState = "sending";
-        setMicUiState("sending", `🚀 準備送出：${pendingCard}`, `觸發原因：${matchedKw ? `關鍵字「${matchedKw}」` : "收音完成"}`);
+        setMicUiState("sending", `🚀 準備送出：${pendingCard}`, `觸發原因：${matchedKw ? `關鍵字「${matchedKw}」` : "偵測完成"}`);
 
         try {
           const saved = await pushCardToApi(pendingCard);
@@ -1253,8 +1354,18 @@
         stopVoiceCapture(false);
         if (inFlightCount > 0) {
           setMicUiState("sending", "⏳ 處理最後一段語音中...");
+        } else if (pendingCard && !usingRecorderFallback) {
+          pushCardToApi(pendingCard).then((saved) => {
+            voiceState = "done";
+            pillSent.textContent = `API 已送出：${saved}`;
+            pillSent.classList.add("highlight");
+            setMicUiState("done", `✅ 已手動送出：${saved}`, `最後辨識：「${lastHeardText}」`);
+          }).catch((err) => {
+            voiceState = "idle";
+            setMicUiState("idle", "❌ 送出 API 失敗", err.message);
+          });
         } else if (!usingRecorderFallback) {
-          setMicUiState("idle", "已手動停止", pendingCard ? `暫存：${pendingCard}` : "未偵測到撲克牌");
+          setMicUiState("idle", "已手動停止", "未偵測到撲克牌");
         }
       } else if (voiceState !== "sending") {
         startVoiceSession();
